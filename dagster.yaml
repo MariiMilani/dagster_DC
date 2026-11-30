@@ -1,0 +1,10 @@
+storage:
+  postgres:
+    postgres_db:
+      username:
+        env: DAGSTER_POSTGRES_USER
+      password:
+        env: DAGSTER_POSTGRES_PASSWORD
+      hostname: postgresql
+      db_name: postgres_db
+      port: 5432

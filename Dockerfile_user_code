@@ -1,0 +1,17 @@
+FROM python:3.11-slim
+
+RUN pip install --no-cache-dir \
+    dagster dagster-postgres dagster-docker \
+    kagglehub[pandas-datasets] pandas \
+    scikit-learn joblib
+
+
+WORKDIR /opt/dagster/app
+COPY main/ .
+
+EXPOSE 4000
+
+HEALTHCHECK --timeout=5s --start-period=20s --interval=5s --retries=20 \
+    CMD ["dagster", "api", "grpc-health-check", "-p", "4000"]
+
+CMD ["dagster", "code-server", "start", "-h", "0.0.0.0", "-p", "4000", "-f", "definitions.py"]

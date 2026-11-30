@@ -1,0 +1,92 @@
+services:
+  postgresql:
+    image: postgres:15
+    container_name: dagster_postgresql
+    environment:
+      POSTGRES_USER: "${POSTGRES_USER}"
+      POSTGRES_PASSWORD: "${POSTGRES_PASSWORD}"
+      POSTGRES_DB: 'postgres_db'
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    networks:
+      - dagster_network
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER} -d postgres_db"]
+      interval: 10s
+      timeout: 8s
+      retries: 5
+
+  user_code:
+    build:
+      context: .
+      dockerfile: Dockerfile_user_code
+    container_name: dagster_user_code
+    image: dagster_user_code_image
+    restart: always
+    environment:
+      DAGSTER_POSTGRES_USER: "${POSTGRES_USER}"
+      DAGSTER_POSTGRES_PASSWORD: "${POSTGRES_PASSWORD}"
+      DAGSTER_POSTGRES_DB: 'postgres_db'
+      DAGSTER_CURRENT_IMAGE: 'dagster_user_code_image'
+    volumes:
+      - ./data:/opt/dagster/app/data
+    networks:
+      - dagster_network
+    depends_on:
+      postgresql:
+        condition: service_healthy
+
+  webserver:
+    build:
+      context: .
+      dockerfile: Dockerfile_dagster
+    entrypoint:
+      - dagster-webserver
+      - -h
+      - "0.0.0.0"
+      - -p
+      - "3000"
+      - -w
+      - /opt/dagster/dagster_home/workspace.yaml
+    container_name: dagster_webserver
+    ports:
+      - "3000:3000"
+    environment:
+      DAGSTER_POSTGRES_USER: "${POSTGRES_USER}"
+      DAGSTER_POSTGRES_PASSWORD: "${POSTGRES_PASSWORD}"
+      DAGSTER_POSTGRES_DB: 'postgres_db'
+    networks:
+      - dagster_network
+    depends_on:
+      postgresql:
+        condition: service_healthy
+      user_code:
+        condition: service_healthy
+
+  daemon:
+    build:
+      context: .
+      dockerfile: Dockerfile_dagster
+    entrypoint:
+      - dagster-daemon
+      - run
+    container_name: dagster_daemon
+    restart: on-failure
+    environment:
+      DAGSTER_POSTGRES_USER: "${POSTGRES_USER}"
+      DAGSTER_POSTGRES_PASSWORD: "${POSTGRES_PASSWORD}"
+      DAGSTER_POSTGRES_DB: 'postgres_db'
+    networks:
+      - dagster_network
+    depends_on:
+      postgresql:
+        condition: service_healthy
+      user_code:
+        condition: service_healthy
+
+networks:
+  dagster_network:
+    driver: bridge
+
+volumes:
+  postgres_data:
